@@ -1,0 +1,12 @@
+# Python 3.12.3
+thop
+numpy
+pandas
+torch==1.10.0
+scikit-learn
+matplotlib
+patool
+sktime
+tqdm
+TSB-AD
+scipy

@@ -1,0 +1,11 @@
+python3 -m venv venv_kapil1
+
+source venv_kapil1/bin/activate
+
+
+
+./venv_kapil1/bin/python -m pip install numpy pandas torch scikit-learn
+
+python all10.py
+
+python all10.py --mode train --data GECCO --root_path .
