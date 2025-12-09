@@ -9,3 +9,5 @@ source venv_kapil1/bin/activate
 python all10.py
 
 python all10.py --mode train --data GECCO --root_path .
+
+python all10.py --mode train --data GECCO --root_path ./ --use_gpu True

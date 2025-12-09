@@ -2308,8 +2308,12 @@ class Exp_Anomaly_Detection():
             print("Warning: 'thop' module not found. Skipping model profiling.")
 
     def _acquire_device(self):
-        device = torch.device('cpu')
-        print('Use CPU')
+        if self.args.use_gpu:
+            device = self.args.device
+            print(f'Use GPU: {device}')
+        else:
+            device = torch.device('cpu')
+            print('Use CPU')
         return device
 
     def _get_data(self, flag, step=None):
@@ -2644,14 +2648,8 @@ class Basic_CrossAD(nn.Module):
         self.ms_p_lens = self.patch_embedding._dummy_forward(self.ms_t_lens)
         self.ms_t_lens_ = [PN * patch_len for PN in self.ms_p_lens]
 
-        self.scale_ind_mask = self.ms_utils.scale_ind_mask(self.ms_p_lens) 
-        if torch.cuda.is_available():
-            self.scale_ind_mask = self.scale_ind_mask.cuda()
-
-
-        self.next_scale_mask = self.ms_utils.next_scale_mask(self.ms_p_lens)
-        if torch.cuda.is_available():
-            self.next_scale_mask = self.next_scale_mask.cuda()
+        self.register_buffer('scale_ind_mask', self.ms_utils.scale_ind_mask(self.ms_p_lens))
+        self.register_buffer('next_scale_mask', self.ms_utils.next_scale_mask(self.ms_p_lens))
 
 
         if "batch" in configs.norm.lower():
@@ -3941,17 +3939,25 @@ if __name__ == '__main__':
     parser.add_argument('--metrics', type=str, nargs='+', default=['best_f1', 'auc', 'r_auc', 'vus'], help='')
 
     args = parser.parse_args()
-    if torch.cuda.is_available() and args.use_gpu:
-        args.device = torch.device('cuda:{}'.format(args.gpu))
-        print('Using GPU')
-    else:
-        if hasattr(torch.backends, "mps"):
-            args.device = torch.device("mps") if torch.backends.mps.is_available() else torch.device("cpu")
+    
+    args.use_gpu = True if torch.cuda.is_available() or (hasattr(torch.backends, "mps") and torch.backends.mps.is_available()) else False
+    
+    if args.use_gpu:
+        if args.gpu_type == 'cuda' and torch.cuda.is_available():
+             args.device = torch.device('cuda:{}'.format(args.gpu))
+             print('Using CUDA GPU')
+        elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
+             args.device = torch.device("mps")
+             args.gpu_type = 'mps'
+             print('Using MPS GPU')
         else:
-            args.device = torch.device("cpu")
-        print('Using cpu or mps')
+             args.device = torch.device("cpu")
+             print('GPU requested but not available. Using CPU.')
+    else:
+        args.device = torch.device("cpu")
+        print('Using CPU')
 
-    if args.use_gpu and args.use_multi_gpu:
+    if args.use_gpu and args.use_multi_gpu and args.gpu_type == 'cuda':
         args.devices = args.devices.replace(' ', '')
         device_ids = args.devices.split(',')
         args.device_ids = [int(id_) for id_ in device_ids]
